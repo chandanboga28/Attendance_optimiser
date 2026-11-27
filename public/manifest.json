@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Newton Attendance Optimiser",
+  "version": "1.0.0",
+  "description": "Automatically track and optimise your attendance on the Newton student portal.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*.newtonschool.co/*",
+    "https://newtonschool.co/*",
+    "http://*.newtonschool.co/*"
+  ],
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "Newton Attendance Optimiser"
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.newtonschool.co/*",
+        "https://newtonschool.co/*"
+      ],
+      "js": [
+        "src/content/inpage-observer.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.newtonschool.co/*",
+        "https://newtonschool.co/*"
+      ],
+      "js": [
+        "src/content/content-script.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
