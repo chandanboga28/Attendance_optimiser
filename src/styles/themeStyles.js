@@ -18,7 +18,9 @@ export const NEWTON_THEME_CSS = `
 
 /* Theme 1: Snowfall - Icy white surfaces, light blue tints, winter gradient */
 html[data-nao-theme="snowfall"],
-html[data-nao-theme="snowfall"] body {
+html[data-nao-theme="snowfall"].grauity-theme-light,
+html[data-nao-theme="snowfall"] body,
+html[data-nao-theme="snowfall"] .grauity-theme-light {
   --neutral-0: #ffffff !important;
   --neutral-100: #f0f7ff !important;
   --neutral-200: #e0f2fe !important;
@@ -46,7 +48,9 @@ html[data-nao-theme="snowfall"] body {
 
 /* Theme 2: Sunrise - Warm peach surfaces, amber accents, morning dawn */
 html[data-nao-theme="sunrise"],
-html[data-nao-theme="sunrise"] body {
+html[data-nao-theme="sunrise"].grauity-theme-light,
+html[data-nao-theme="sunrise"] body,
+html[data-nao-theme="sunrise"] .grauity-theme-light {
   --neutral-0: #ffffff !important;
   --neutral-100: #fff7ed !important;
   --neutral-200: #ffedd5 !important;
@@ -74,7 +78,9 @@ html[data-nao-theme="sunrise"] body {
 
 /* Theme 3: Rainfall - Deep slate blue, midnight cyan, rain drizzle */
 html[data-nao-theme="rainfall"],
-html[data-nao-theme="rainfall"] body {
+html[data-nao-theme="rainfall"].grauity-theme-light,
+html[data-nao-theme="rainfall"] body,
+html[data-nao-theme="rainfall"] .grauity-theme-light {
   --neutral-0: #141f32 !important;
   --neutral-100: #0b1120 !important;
   --neutral-200: #1a273b !important;
@@ -102,7 +108,9 @@ html[data-nao-theme="rainfall"] body {
 
 /* Theme 4: Comic Pop Zine - Newsprint halftone, 2px ink borders, hard offset drop-shadows */
 html[data-nao-theme="comic"],
-html[data-nao-theme="comic"] body {
+html[data-nao-theme="comic"].grauity-theme-light,
+html[data-nao-theme="comic"] body,
+html[data-nao-theme="comic"] .grauity-theme-light {
   --neutral-0: #ffffff !important;
   --neutral-100: #fffbeb !important;
   --neutral-200: #111827 !important;

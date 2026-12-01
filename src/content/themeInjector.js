@@ -105,8 +105,13 @@ export function ensureThemeStylesInjected() {
     if (target) {
       target.appendChild(styleEl);
     }
-  } else if (document.head && styleEl.parentNode !== document.head) {
-    document.head.appendChild(styleEl);
+  } else {
+    if (styleEl.textContent !== NEWTON_THEME_CSS) {
+      styleEl.textContent = NEWTON_THEME_CSS;
+    }
+    if (document.head && styleEl.parentNode !== document.head) {
+      document.head.appendChild(styleEl);
+    }
   }
 }
 
@@ -122,6 +127,7 @@ export function ensureBackdropElement(themeId) {
   if (validTheme === THEMES.NORMAL) {
     if (backdrop) {
       backdrop.innerHTML = '';
+      backdrop.setAttribute('data-nao-backdrop-theme', '');
     }
     return backdrop;
   }
@@ -138,7 +144,10 @@ export function ensureBackdropElement(themeId) {
     document.body.appendChild(backdrop);
   }
 
-  backdrop.innerHTML = generateBackdropContent(validTheme);
+  if (backdrop.getAttribute('data-nao-backdrop-theme') !== validTheme || !backdrop.innerHTML) {
+    backdrop.innerHTML = generateBackdropContent(validTheme);
+    backdrop.setAttribute('data-nao-backdrop-theme', validTheme);
+  }
   return backdrop;
 }
 
@@ -162,6 +171,7 @@ export function applyThemeToDom(themeId) {
     const backdrop = document.getElementById(THEME_BACKDROP_ID);
     if (backdrop) {
       backdrop.innerHTML = '';
+      backdrop.setAttribute('data-nao-backdrop-theme', '');
     }
     return;
   }

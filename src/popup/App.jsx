@@ -13,6 +13,8 @@ import {
   isValidTheme,
   getThemeConfig
 } from '../styles/themeManager';
+import { NEWTON_THEME_CSS } from '../styles/themeStyles';
+import { generateBackdropContent, THEME_STYLE_ID, THEME_BACKDROP_ID } from '../content/themeInjector';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'settings' | 'subject_details'
@@ -276,6 +278,8 @@ export default function App() {
   const broadcastThemeChange = (newTheme) => {
     if (typeof chrome === 'undefined') return;
 
+    const backdropHtml = generateBackdropContent(newTheme);
+
     // 1. Notify background service worker to relay
     if (chrome.runtime?.sendMessage) {
       try {
@@ -285,39 +289,85 @@ export default function App() {
       } catch {}
     }
 
-    // 2. Query ALL tabs to send direct message to content scripts
+    // 2. Query ALL Newton tabs and push theme directly (message + full scripting injection)
     if (chrome.tabs?.query) {
-      chrome.tabs.query({}, (tabs) => {
+      const applyToTabs = (tabs) => {
+        const seenIds = new Set();
         for (const tab of tabs || []) {
-          if (!tab?.id) continue;
+          if (!tab?.id || seenIds.has(tab.id)) continue;
+          seenIds.add(tab.id);
 
-          // A. Send runtime message to content script
+          const isNewton = tab.url ? tab.url.includes('newtonschool.co') : false;
+
+          // A. Send runtime message to active content script
           try {
             chrome.tabs.sendMessage(tab.id, { type: 'THEME_CHANGED', theme: newTheme }, () => {
-              if (chrome.runtime?.lastError) { /* ignore non-Newton tab error */ }
+              if (chrome.runtime?.lastError) { /* ignore non-Newton or invalidated tab */ }
             });
           } catch {}
 
-          // B. Direct DOM injection fallback for Newton portal tabs via chrome.scripting
-          const isNewton = tab.url ? tab.url.includes('newtonschool.co') : false;
+          // B. Direct full CSS + backdrop + attribute injection via chrome.scripting.
+          // Ensures instant theme application even on tabs open before extension reload.
           if (chrome.scripting?.executeScript && isNewton) {
             try {
               chrome.scripting.executeScript({
                 target: { tabId: tab.id },
-                func: (themeName) => {
+                func: (themeName, cssText, backdropMarkup, styleId, backdropId) => {
                   if (typeof document === 'undefined') return;
+
+                  try {
+                    sessionStorage.setItem('nao_cached_theme', themeName);
+                  } catch {}
+
                   if (themeName === 'normal') {
                     document.documentElement.removeAttribute('data-nao-theme');
-                    const b = document.getElementById('nao-theme-backdrop');
-                    if (b) b.innerHTML = '';
-                  } else {
-                    document.documentElement.setAttribute('data-nao-theme', themeName);
+                    const b = document.getElementById(backdropId);
+                    if (b) {
+                      b.innerHTML = '';
+                      b.removeAttribute('data-nao-backdrop-theme');
+                    }
+                    return;
                   }
+
+                  let styleEl = document.getElementById(styleId);
+                  if (!styleEl) {
+                    styleEl = document.createElement('style');
+                    styleEl.id = styleId;
+                    (document.head || document.documentElement).appendChild(styleEl);
+                  }
+                  if (styleEl.textContent !== cssText) {
+                    styleEl.textContent = cssText;
+                  }
+
+                  let backdropEl = document.getElementById(backdropId);
+                  if (!backdropEl) {
+                    backdropEl = document.createElement('div');
+                    backdropEl.id = backdropId;
+                    backdropEl.setAttribute('aria-hidden', 'true');
+                    (document.body || document.documentElement).appendChild(backdropEl);
+                  } else if (document.body && backdropEl.parentNode !== document.body) {
+                    document.body.appendChild(backdropEl);
+                  }
+
+                  if (backdropEl.getAttribute('data-nao-backdrop-theme') !== themeName || backdropEl.innerHTML !== backdropMarkup) {
+                    backdropEl.innerHTML = backdropMarkup;
+                    backdropEl.setAttribute('data-nao-backdrop-theme', themeName);
+                  }
+
+                  document.documentElement.setAttribute('data-nao-theme', themeName);
                 },
-                args: [newTheme]
+                args: [newTheme, NEWTON_THEME_CSS, backdropHtml, THEME_STYLE_ID, THEME_BACKDROP_ID]
               }).catch(() => {});
             } catch {}
           }
+        }
+      };
+
+      chrome.tabs.query({ url: ['https://*.newtonschool.co/*', 'https://newtonschool.co/*', 'http://*.newtonschool.co/*'] }, (newtonTabs) => {
+        if (chrome.runtime?.lastError || !newtonTabs?.length) {
+          chrome.tabs.query({}, applyToTabs);
+        } else {
+          applyToTabs(newtonTabs);
         }
       });
     }
