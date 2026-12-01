@@ -5,11 +5,12 @@
  */
 
 export const COORDINATOR_CONFIG = {
-  COOLDOWN_MS: 2 * 60 * 60 * 1000, // 2 hours after successful collection
-  TIMEOUT_MS: 25 * 1000,           // 25 seconds hard watchdog timeout
-  INITIAL_BACKOFF_MS: 30 * 1000,   // 30 seconds initial backoff on failure
-  MAX_BACKOFF_MS: 30 * 60 * 1000,  // 30 minutes maximum backoff
-  MAX_RETRIES: 3                   // Maximum retry attempts before extended backoff
+  COOLDOWN_MS: 2 * 60 * 60 * 1000,         // 2 hours after successful collection
+  TIMEOUT_MS: 25 * 1000,                   // 25 seconds inactivity/stall timeout
+  MAX_COLLECTION_DURATION_MS: 120 * 1000,  // 2 minutes absolute ceiling for large courses
+  INITIAL_BACKOFF_MS: 30 * 1000,           // 30 seconds initial backoff on failure
+  MAX_BACKOFF_MS: 30 * 60 * 1000,          // 30 minutes maximum backoff
+  MAX_RETRIES: 3                           // Maximum retry attempts before extended backoff
 };
 
 export const COLLECTION_STATUS = {
@@ -188,26 +189,19 @@ export class CollectionCoordinator {
 
           const tabId = tab.id;
 
-          // Set up watchdog timer
-          const timeoutMs = (this.config || COORDINATOR_CONFIG).TIMEOUT_MS;
-          const timeoutId = setTimeout(() => {
-            this.handleTimeout(courseHash);
-          }, timeoutMs);
-          if (timeoutId && typeof timeoutId.unref === 'function') {
-            timeoutId.unref();
-          }
-
           const session = {
             courseHash,
             tabId,
             startedAt: Date.now(),
-            timeoutId,
+            timeoutId: null,
             batchesReceived: 0,
             expectedCount: null,
             lastBatchAt: null
           };
 
           this.activeCollections.set(courseHash, session);
+          this._scheduleWatchdog(courseHash);
+
           if (this.storageService?.setActiveSession) {
             await this.storageService.setActiveSession({
               courseHash,
@@ -318,8 +312,39 @@ export class CollectionCoordinator {
   }
 
   /**
+   * Schedules or resets the inactivity watchdog timer for an active collection.
+   * Ensures active progress across large courses (200+ lectures) isn't killed at 25s
+   * while bounding total duration by MAX_COLLECTION_DURATION_MS.
+   * @param {string} courseHash
+   */
+  _scheduleWatchdog(courseHash) {
+    const session = this.activeCollections.get(courseHash);
+    if (!session) return;
+
+    if (session.timeoutId) {
+      clearTimeout(session.timeoutId);
+      session.timeoutId = null;
+    }
+
+    const cfg = this.config || COORDINATOR_CONFIG;
+    const inactivityMs = cfg.TIMEOUT_MS;
+    const maxDurationMs = cfg.MAX_COLLECTION_DURATION_MS || COORDINATOR_CONFIG.MAX_COLLECTION_DURATION_MS;
+    const elapsed = Date.now() - (session.startedAt || Date.now());
+    const remainingCap = Math.max(0, maxDurationMs - elapsed);
+    const delayMs = Math.min(inactivityMs, remainingCap);
+
+    const timeoutId = setTimeout(() => {
+      this.handleTimeout(courseHash);
+    }, delayMs);
+    if (timeoutId && typeof timeoutId.unref === 'function') {
+      timeoutId.unref();
+    }
+    session.timeoutId = timeoutId;
+  }
+
+  /**
    * Called when the in-page observer or content script forwards a lecture_all payload.
-   * Tracks batch progress and checks completion.
+   * Tracks batch progress, refreshes the inactivity watchdog, and checks completion.
    * @param {string} courseHash
    * @param {object} payload - Captured API response
    * @returns {Promise<boolean>} True if collection is complete and verified
@@ -341,6 +366,8 @@ export class CollectionCoordinator {
       return true;
     }
 
+    // Active progress received: reset inactivity watchdog so multi-page loads don't prematurely time out
+    this._scheduleWatchdog(courseHash);
     return false;
   }
 

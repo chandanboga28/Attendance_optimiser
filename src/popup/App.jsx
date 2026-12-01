@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { storageService } from '../services/storageService';
 import {
   attendanceCalculator,
@@ -26,9 +26,10 @@ export default function App() {
   const [saveFeedback, setSaveFeedback] = useState(null);
   const [currentTheme, setCurrentTheme] = useState(DEFAULT_THEME);
   const [themeFeedback, setThemeFeedback] = useState(null);
+  const [syncTriggering, setSyncTriggering] = useState(false);
 
-  const refreshData = async () => {
-    setLoading(true);
+  const loadCourseState = useCallback(async ({ showSpinner = false } = {}) => {
+    if (showSpinner) setLoading(true);
     try {
       const theme = await storageService.getTheme();
       setCurrentTheme(theme);
@@ -50,17 +51,93 @@ export default function App() {
         const resolved = await storageService.resolveSubjectPreferences(ctx.courseHash, hashes);
         setSubjectPreferences(resolved);
         setDraftPreferences(resolved);
+        return { ctx, data };
       }
+      return { ctx, data: null };
     } catch (err) {
       console.error('[Newton Popup] Error loading course data:', err);
+      return null;
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
-  };
+  }, []);
+
+  const triggerManualSync = useCallback((courseHash) => {
+    if (!courseHash || typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    setSyncTriggering(true);
+    chrome.runtime.sendMessage(
+      { type: 'TRIGGER_BACKGROUND_COLLECTION', payload: { courseHash } },
+      () => {
+        if (chrome.runtime?.lastError) {
+          /* ignore */
+        }
+        setTimeout(() => {
+          setSyncTriggering(false);
+          loadCourseState({ showSpinner: false });
+        }, 800);
+      }
+    );
+  }, [loadCourseState]);
+
+  const refreshData = useCallback(async () => {
+    const result = await loadCourseState({ showSpinner: true });
+    const hash = result?.ctx?.courseHash;
+    const lecturesData = result?.data?.lectures;
+    const status = result?.data?.collectionMetadata?.status;
+    if (hash && lecturesData && !lecturesData.isComplete && status !== 'running') {
+      triggerManualSync(hash);
+    }
+  }, [loadCourseState, triggerManualSync]);
 
   useEffect(() => {
-    refreshData();
-  }, []);
+    let isMounted = true;
+    loadCourseState({ showSpinner: true }).then((result) => {
+      if (!isMounted) return;
+      const hash = result?.ctx?.courseHash;
+      const data = result?.data;
+      // Nudge background collection automatically if popup opens onto incomplete data
+      if (
+        hash &&
+        data?.lectures &&
+        !data.lectures.isComplete &&
+        data.collectionMetadata?.status !== 'running' &&
+        data.collectionMetadata?.status !== 'login_required' &&
+        typeof chrome !== 'undefined' &&
+        chrome.runtime?.sendMessage
+      ) {
+        chrome.runtime.sendMessage(
+          { type: 'ENSURE_BACKGROUND_COLLECTION', payload: { courseHash: hash } },
+          () => {
+            if (chrome.runtime?.lastError) {
+              /* ignore */
+            }
+          }
+        );
+      }
+    });
+
+    // Live-update popup whenever background collection stores new batches or finishes
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+      const onStorageChanged = (changes, areaName) => {
+        if (areaName !== 'local') return;
+        const hasRelevantChange = Object.keys(changes).some(
+          (k) => k === 'courseHash' || k.startsWith('course_data_')
+        );
+        if (hasRelevantChange && isMounted) {
+          loadCourseState({ showSpinner: false });
+        }
+      };
+      chrome.storage.onChanged.addListener(onStorageChanged);
+      return () => {
+        isMounted = false;
+        chrome.storage.onChanged.removeListener(onStorageChanged);
+      };
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [loadCourseState]);
 
   const d = courseData?.diagnostics;
   const lectures = courseData?.lectures;
@@ -1432,6 +1509,41 @@ export default function App() {
                 <p style={{ margin: '4px 0 0 0', fontSize: '10px', color: '#64748b' }}>
                   Subject breakdown is strictly held until all lecture pages are loaded to avoid misleading statistics.
                 </p>
+                <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  {courseData?.collectionMetadata?.status === 'running' || syncTriggering ? (
+                    <span style={{ fontSize: '10.5px', color: '#2563eb', fontWeight: '500' }}>
+                      🔄 Syncing remaining lectures in background...
+                    </span>
+                  ) : courseData?.collectionMetadata?.status === 'login_required' ? (
+                    <span style={{ fontSize: '10.5px', color: '#dc2626', fontWeight: '500' }}>
+                      ⚠️ Please log in to Newton School to complete sync.
+                    </span>
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '10px', color: courseData?.collectionMetadata?.status === 'failed' ? '#dc2626' : '#64748b' }}>
+                        {courseData?.collectionMetadata?.status === 'failed'
+                          ? `Sync interrupted (${courseData?.collectionMetadata?.lastFailureReason || 'stalled'}).`
+                          : 'Waiting to load remaining pages.'}
+                      </span>
+                      <button
+                        onClick={() => triggerManualSync(courseContext?.courseHash)}
+                        style={{
+                          padding: '4px 10px',
+                          fontSize: '10.5px',
+                          fontWeight: '600',
+                          borderRadius: '5px',
+                          border: '1px solid #2563eb',
+                          backgroundColor: '#eff6ff',
+                          color: '#1d4ed8',
+                          cursor: 'pointer',
+                          flexShrink: 0
+                        }}
+                      >
+                        ↻ {courseData?.collectionMetadata?.status === 'failed' ? 'Retry Sync' : 'Sync Now'}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             ) : (
               <div>
@@ -1526,6 +1638,26 @@ export default function App() {
             {courseData?.collectionMetadata?.status === 'login_required' && (
               <div style={{ fontSize: '10px', color: '#dc2626', marginBottom: '4px' }}>
                 ⚠️ Login required on Newton portal to complete sync.
+              </div>
+            )}
+            {courseData?.collectionMetadata?.status === 'failed' && subjectMetrics.subjects.length > 0 && (
+              <div style={{ fontSize: '10px', color: '#dc2626', marginBottom: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>⚠️ Sync failed: {courseData.collectionMetadata.lastFailureReason || 'Unknown error'}</span>
+                <button
+                  onClick={() => triggerManualSync(courseContext?.courseHash)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#2563eb',
+                    cursor: 'pointer',
+                    fontSize: '10px',
+                    fontWeight: '600',
+                    textDecoration: 'underline',
+                    padding: 0
+                  }}
+                >
+                  Retry
+                </button>
               </div>
             )}
             <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>

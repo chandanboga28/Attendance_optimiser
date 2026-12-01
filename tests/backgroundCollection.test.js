@@ -791,3 +791,54 @@ test('Regression G: Retry backoff and mutex lock continue to properly gate colle
   assert.equal(backoffDecision.shouldRun, false);
   assert.match(backoffDecision.reason, /In backoff cooldown after failure/);
 });
+
+test('Regression H: Active multi-batch progress refreshes inactivity watchdog so 208+ lecture courses complete without premature 25s timeout', async () => {
+  const mockChrome = createMockChrome();
+  globalThis.chrome = mockChrome;
+  const coordinator = new CollectionCoordinator(storageService, mockChrome, {
+    TIMEOUT_MS: 40,
+    MAX_COLLECTION_DURATION_MS: 300
+  });
+  const courseHash = '97b4lmwd3sb2_large';
+
+  const startRes = await coordinator.startCollection(courseHash);
+  assert.equal(startRes.started, true);
+  const bgTabId = startRes.tabId;
+
+  // Simulate 3 batches arriving every 25ms (total 75ms > 40ms TIMEOUT_MS, but each gap < 40ms)
+  const makeBatch = (offset, count, total, hasNext) => ({
+    count: total,
+    next: hasNext ? `https://my.newtonschool.co/api/v2/course/h/${courseHash}/lecture/all/?offset=${offset + count}` : null,
+    results: Array.from({ length: count }, (_, idx) => ({
+      hash: `lec_${offset + idx}`,
+      attended: true,
+      attendance_waived: false
+    }))
+  });
+
+  await new Promise((r) => setTimeout(r, 25));
+  const b1 = makeBatch(0, 75, 208, true);
+  await storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.LECTURE_ALL, b1);
+  assert.equal(await coordinator.handleBatchReceived(courseHash, b1), false);
+  assert.equal(coordinator.activeCollections.has(courseHash), true);
+
+  await new Promise((r) => setTimeout(r, 25));
+  const b2 = makeBatch(75, 75, 208, true);
+  await storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.LECTURE_ALL, b2);
+  assert.equal(await coordinator.handleBatchReceived(courseHash, b2), false);
+  assert.equal(coordinator.activeCollections.has(courseHash), true);
+
+  await new Promise((r) => setTimeout(r, 25));
+  const b3 = makeBatch(150, 58, 208, false);
+  await storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.LECTURE_ALL, b3);
+  const completed = await coordinator.handleBatchReceived(courseHash, b3);
+
+  assert.equal(completed, true);
+  assert.equal(coordinator.activeCollections.has(courseHash), false);
+  assert.ok(mockChrome._removedTabs.includes(bgTabId));
+
+  const saved = await storageService.getCourseAttendanceData(courseHash);
+  assert.equal(saved.lectures.records.length, 208);
+  assert.equal(saved.collectionMetadata.status, COLLECTION_STATUS.COMPLETED);
+  assert.equal(saved.collectionMetadata.isCatalogComplete, true);
+});

@@ -98,6 +98,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === 'ENSURE_BACKGROUND_COLLECTION') {
+    const courseHash = message.payload?.courseHash;
+    if (!isValidCourseHash(courseHash)) {
+      sendResponse({ status: 'error', reason: 'Invalid course hash' });
+      return false;
+    }
+    storageService.getCourseAttendanceData(courseHash)
+      .then((courseData) => {
+        const check = coordinator.shouldTriggerCollection(courseHash, courseData);
+        if (check.shouldRun) {
+          return coordinator.startCollection(courseHash).then((result) => ({
+            status: 'ok',
+            triggered: true,
+            reason: check.reason,
+            result
+          }));
+        }
+        return {
+          status: 'ok',
+          triggered: false,
+          reason: check.reason
+        };
+      })
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ status: 'error', reason: err.message }));
+    return true;
+  }
+
   if (message?.type === 'THEME_CHANGED') {
     const newTheme = message.theme;
     if (typeof chrome !== 'undefined' && chrome.tabs?.query) {

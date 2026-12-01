@@ -188,3 +188,67 @@ test('Incremental merging replaces stale unconfirmed records with refreshed reco
   assert.equal(refreshedLec2.attendance_waived, true);
   assert.equal(refreshedLec2.watched, false);
 });
+
+test('Concurrent saveCapturedEndpoint and saveCollectionMetadata calls are serialized without dropping records', async () => {
+  const store = {};
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: (keys, callback) => {
+          setTimeout(() => {
+            const result = {};
+            for (const key of keys) {
+              if (store[key] !== undefined) result[key] = structuredClone(store[key]);
+            }
+            callback(result);
+          }, 5);
+        },
+        set: (items, callback) => {
+          setTimeout(() => {
+            for (const [k, v] of Object.entries(items)) {
+              store[k] = structuredClone(v);
+            }
+            if (callback) callback();
+          }, 5);
+        }
+      }
+    },
+    runtime: { lastError: null }
+  };
+
+  const courseHash = 'concurrent_97b4';
+
+  await Promise.all([
+    storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.SELF_PERFORMANCE, {
+      total_lectures: 180,
+      total_lectures_attended: 160
+    }),
+    storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.LECTURE_ALL, {
+      count: 4,
+      next: 'https://my.newtonschool.co/api/v2/course/h/concurrent_97b4/lecture/all/?offset=2',
+      results: [
+        { hash: 'c1', attended: true, attendance_waived: false },
+        { hash: 'c2', attended: false, attendance_waived: false }
+      ]
+    }),
+    storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.LEARNING_COURSE_ALL, [
+      { hash: 'sub_1', title: 'DSA', short_display_name: 'DSA' }
+    ]),
+    storageService.saveCapturedEndpoint(courseHash, ENDPOINT_TYPES.LECTURE_ALL, {
+      count: 4,
+      next: null,
+      results: [
+        { hash: 'c3', attended: true, attendance_waived: false },
+        { hash: 'c4', attended: true, attendance_waived: false }
+      ]
+    }),
+    storageService.saveCollectionMetadata(courseHash, { status: 'running' })
+  ]);
+
+  const finalData = await storageService.getCourseAttendanceData(courseHash);
+  assert.equal(finalData.selfPerformance.total_lectures, 180);
+  assert.equal(finalData.lectures.records.length, 4);
+  assert.equal(finalData.lectures.isComplete, true);
+  assert.equal(finalData.learningCourse.count, 1);
+  assert.equal(finalData.collectionMetadata.status, 'running');
+});

@@ -12,7 +12,7 @@
  */
 
 import { extractCourseHash, isNewtonPortalUrl, isValidCourseHash } from '../utils/courseDetector.js';
-import { ENDPOINT_TYPES } from '../utils/endpointMatcher.js';
+import { ENDPOINT_TYPES, matchApprovedEndpoint } from '../utils/endpointMatcher.js';
 import { initNewtonThemeSystem } from './themeInjector.js';
 
 console.log('[Newton ContentScript] Content script loaded in isolated world.');
@@ -169,20 +169,50 @@ if (isAutoSyncTab) {
 
   let hasMorePages = true;
   let scrollAttempts = 0;
-  const MAX_SCROLL_ATTEMPTS = 50;
+  const MAX_SCROLL_ATTEMPTS = 150;
+  const INACTIVITY_TIMEOUT_MS = 25000;
+  const MAX_TOTAL_DURATION_MS = 120000;
+  const autoSyncStartedAt = Date.now();
+  let lastBatchAt = Date.now();
+  let lastNextUrl = null;
+  let isFallbackFetching = false;
+  let inTabWatchdog = null;
 
-  // In-tab watchdog timer: If collection has not completed within 25 seconds,
-  // notify service worker to guarantee prompt cleanup even if service worker was idle.
-  const inTabWatchdog = setTimeout(() => {
-    if (hasMorePages) {
-      console.warn('[Newton ContentScript] In-tab watchdog reached 25s. Signaling timeout.');
-      const courseHash = extractCourseHash(window.location.href);
-      chrome.runtime.sendMessage({
-        type: 'BACKGROUND_COLLECTION_TIMEOUT',
-        payload: { courseHash, url: window.location.href }
-      });
+  function clearAllSyncTimers() {
+    if (inTabWatchdog) {
+      clearTimeout(inTabWatchdog);
+      inTabWatchdog = null;
     }
-  }, 25000);
+    if (paginationInterval) {
+      clearInterval(paginationInterval);
+    }
+  }
+
+  // In-tab inactivity watchdog timer: resets whenever a lecture_all batch arrives
+  // so 200+ lecture courses are not aborted mid-sync, while capped by MAX_TOTAL_DURATION_MS.
+  function resetInTabWatchdog() {
+    if (inTabWatchdog) {
+      clearTimeout(inTabWatchdog);
+      inTabWatchdog = null;
+    }
+    if (!hasMorePages) return;
+
+    const elapsed = Date.now() - autoSyncStartedAt;
+    const remainingCap = Math.max(0, MAX_TOTAL_DURATION_MS - elapsed);
+    const delay = Math.min(INACTIVITY_TIMEOUT_MS, remainingCap);
+
+    inTabWatchdog = setTimeout(() => {
+      if (hasMorePages) {
+        console.warn('[Newton ContentScript] In-tab watchdog reached inactivity limit. Signaling timeout.');
+        clearAllSyncTimers();
+        const courseHash = extractCourseHash(window.location.href);
+        chrome.runtime.sendMessage({
+          type: 'BACKGROUND_COLLECTION_TIMEOUT',
+          payload: { courseHash, url: window.location.href }
+        });
+      }
+    }, delay);
+  }
 
   function findScrollContainers() {
     const candidates = [];
@@ -220,26 +250,124 @@ if (isAutoSyncTab) {
     return candidates;
   }
 
+  function relayCapturedLecturePayload(data, sourceUrl) {
+    const match = matchApprovedEndpoint(sourceUrl, window.location.origin);
+    if (!match || match.endpointType !== ENDPOINT_TYPES.LECTURE_ALL) return;
+
+    chrome.runtime.sendMessage(
+      {
+        type: 'CAPTURED_API_RESPONSE',
+        payload: {
+          endpointType: match.endpointType,
+          courseHash: match.courseHash,
+          data,
+          url: sourceUrl,
+          timestamp: new Date().toISOString()
+        }
+      },
+      () => {
+        if (chrome.runtime?.lastError) {
+          /* ignore */
+        }
+      }
+    );
+  }
+
+  /**
+   * Background-tab stall fallback:
+   * Chromium/Brave can throttle requestAnimationFrame and IntersectionObserver in
+   * inactive tabs (often stalling infinite scroll around ~100-150 records).
+   * If scrolling has not produced a batch for >3.5s and we have a validated next URL
+   * from Newton's own lecture/all response, fetch the remaining pages directly using
+   * the browser's same-origin session credentials.
+   */
+  async function fetchNextPageIfStalled() {
+    if (!hasMorePages || isFallbackFetching || !lastNextUrl) return;
+    if (Date.now() - lastBatchAt < 3500) return;
+
+    const validated = matchApprovedEndpoint(lastNextUrl, window.location.origin);
+    if (!validated || validated.endpointType !== ENDPOINT_TYPES.LECTURE_ALL) {
+      return;
+    }
+
+    isFallbackFetching = true;
+    try {
+      while (hasMorePages && lastNextUrl) {
+        const currentNext = lastNextUrl;
+        const nextMatch = matchApprovedEndpoint(currentNext, window.location.origin);
+        if (!nextMatch || nextMatch.endpointType !== ENDPOINT_TYPES.LECTURE_ALL) {
+          break;
+        }
+
+        const resp = await fetch(currentNext, {
+          method: 'GET',
+          credentials: 'include',
+          headers: { Accept: 'application/json' }
+        });
+
+        if (resp.status === 401 || resp.status === 403) {
+          chrome.runtime.sendMessage({
+            type: 'BACKGROUND_COLLECTION_LOGIN_REQUIRED',
+            payload: { url: window.location.href }
+          });
+          hasMorePages = false;
+          clearAllSyncTimers();
+          break;
+        }
+
+        if (!resp.ok) {
+          break;
+        }
+
+        const data = await resp.json();
+        lastBatchAt = Date.now();
+        lastNextUrl = data?.next || null;
+        resetInTabWatchdog();
+        relayCapturedLecturePayload(data, currentNext);
+
+        if (!data?.next) {
+          hasMorePages = false;
+          clearAllSyncTimers();
+          break;
+        }
+
+        // Brief polite pause between sequential pages
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    } catch {
+      // Allow scroll/retry loop to continue if transient error occurred
+    } finally {
+      isFallbackFetching = false;
+    }
+  }
+
   function triggerPagination() {
     if (!hasMorePages || scrollAttempts >= MAX_SCROLL_ATTEMPTS) return;
-    scrollAttempts++;
 
     const containers = findScrollContainers();
-    let scrolled = false;
+    let didAttemptAction = false;
 
     for (const el of containers) {
       try {
+        // Nudge slightly up if already at bottom so scroll/IntersectionObserver re-fires
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4 && el.scrollHeight > el.clientHeight + 50) {
+          el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 120);
+        }
         el.scrollTop = el.scrollHeight;
         // Dispatch bubbling scroll event so React onScroll handler catches it on component root
         el.dispatchEvent(new Event('scroll', { bubbles: true, cancelable: false }));
-        scrolled = true;
+        didAttemptAction = true;
       } catch {}
     }
 
     // Fallback: window / document scroll
     try {
-      window.scrollTo(0, document.documentElement.scrollHeight || document.body.scrollHeight);
-      window.dispatchEvent(new Event('scroll', { bubbles: true, cancelable: false }));
+      const docHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
+      if (docHeight > window.innerHeight) {
+        window.scrollTo(0, docHeight);
+        window.dispatchEvent(new Event('scroll', { bubbles: true, cancelable: false }));
+        didAttemptAction = true;
+      }
     } catch {}
 
     // Also look for "Load More" button by text or class
@@ -257,8 +385,18 @@ if (isAutoSyncTab) {
       });
       if (loadMoreBtn && !loadMoreBtn.disabled) {
         loadMoreBtn.click();
+        didAttemptAction = true;
       }
     } catch {}
+
+    if (didAttemptAction) {
+      scrollAttempts++;
+    }
+
+    // Trigger next-URL stall recovery if DOM scrolling stalled in background tab
+    if (lastNextUrl && Date.now() - lastBatchAt >= 3500) {
+      fetchNextPageIfStalled();
+    }
   }
 
   // Listen for captured lecture_all responses in this tab
@@ -267,15 +405,19 @@ if (isAutoSyncTab) {
     const msg = event.data;
     if (msg?.source === 'NEWTON_OBSERVER_V1' && msg?.endpointType === ENDPOINT_TYPES.LECTURE_ALL) {
       const payload = msg.data;
+      lastBatchAt = Date.now();
       if (payload && payload.next !== null && payload.next !== undefined) {
         hasMorePages = true;
+        lastNextUrl = payload.next;
+        resetInTabWatchdog();
         // Schedule next scroll after React updates DOM
         setTimeout(() => {
           triggerPagination();
         }, 400);
       } else if (payload && payload.next === null) {
         hasMorePages = false;
-        clearTimeout(inTabWatchdog);
+        lastNextUrl = null;
+        clearAllSyncTimers();
       }
     }
   });
@@ -294,4 +436,6 @@ if (isAutoSyncTab) {
     }
     triggerPagination();
   }, 1500);
+
+  resetInTabWatchdog();
 }

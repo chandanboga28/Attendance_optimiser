@@ -21,6 +21,26 @@ export function getSubjectPreferencesKey(courseHash) {
   return `subject_preferences_${courseHash}`;
 }
 
+// Per-course write queue to prevent concurrent read-modify-write races
+// when multiple API responses or metadata updates arrive simultaneously.
+const courseWriteQueues = new Map();
+
+function enqueueCourseWrite(courseHash, task) {
+  if (!courseHash) return task();
+  const prev = courseWriteQueues.get(courseHash) || Promise.resolve();
+  const next = prev.then(
+    () => task(),
+    () => task()
+  );
+  const cleanup = next.finally(() => {
+    if (courseWriteQueues.get(courseHash) === cleanup) {
+      courseWriteQueues.delete(courseHash);
+    }
+  });
+  courseWriteQueues.set(courseHash, cleanup);
+  return next;
+}
+
 export const storageService = {
   async getCourseContext() {
     return new Promise((resolve) => {
@@ -140,224 +160,228 @@ export const storageService = {
   },
 
   async saveCapturedEndpoint(courseHash, endpointType, rawData, timestamp = new Date().toISOString()) {
-    const existing = (await this.getCourseAttendanceData(courseHash)) || {
-      courseHash,
-      selfPerformance: null,
-      lectures: { records: [], count: 0, next: null, previous: null, isComplete: false, updatedAt: null },
-      calendar: { records: [], count: 0, updatedAt: null },
-      learningCourse: { records: [], count: 0, updatedAt: null },
-      diagnostics: {
-        selfPerformanceCaptured: false,
-        lectureAllCaptured: false,
-        calendarCaptured: false,
-        learningCourseCaptured: false
-      },
-      lastCapturedAt: null
-    };
+    return enqueueCourseWrite(courseHash, async () => {
+      const existing = (await this.getCourseAttendanceData(courseHash)) || {
+        courseHash,
+        selfPerformance: null,
+        lectures: { records: [], count: 0, next: null, previous: null, isComplete: false, updatedAt: null },
+        calendar: { records: [], count: 0, updatedAt: null },
+        learningCourse: { records: [], count: 0, updatedAt: null },
+        diagnostics: {
+          selfPerformanceCaptured: false,
+          lectureAllCaptured: false,
+          calendarCaptured: false,
+          learningCourseCaptured: false
+        },
+        lastCapturedAt: null
+      };
 
-    switch (endpointType) {
-      case ENDPOINT_TYPES.SELF_PERFORMANCE: {
-        existing.selfPerformance = {
-          total_lectures: rawData.total_lectures,
-          total_lectures_attended: rawData.total_lectures_attended,
-          updatedAt: timestamp
-        };
-        existing.diagnostics.selfPerformanceCaptured = true;
-        break;
-      }
-
-      case ENDPOINT_TYPES.LECTURE_ALL: {
-        const newResults = Array.isArray(rawData.results) ? rawData.results : [];
-        const incomingCount =
-          typeof rawData.count === 'number'
-            ? rawData.count
-            : existing.lectures.count || newResults.length;
-
-        const existingMap = new Map();
-        for (const item of existing.lectures.records || []) {
-          if (item && item.hash) {
-            existingMap.set(item.hash, item);
-          }
+      switch (endpointType) {
+        case ENDPOINT_TYPES.SELF_PERFORMANCE: {
+          existing.selfPerformance = {
+            total_lectures: rawData.total_lectures,
+            total_lectures_attended: rawData.total_lectures_attended,
+            updatedAt: timestamp
+          };
+          existing.diagnostics.selfPerformanceCaptured = true;
+          break;
         }
 
-        const parseBooleanOrNull = (val) => (typeof val === 'boolean' ? val : null);
+        case ENDPOINT_TYPES.LECTURE_ALL: {
+          const newResults = Array.isArray(rawData.results) ? rawData.results : [];
+          const incomingCount =
+            typeof rawData.count === 'number'
+              ? rawData.count
+              : existing.lectures.count || newResults.length;
 
-        for (const item of newResults) {
-          if (item && item.hash) {
-            const attendedVal = parseBooleanOrNull(
-              item.attended !== undefined ? item.attended : item.is_attended
-            );
-            const waivedVal = parseBooleanOrNull(item.attendance_waived);
-            const watchedVal = parseBooleanOrNull(item.watched);
-
-            let courseObj = null;
-            if (typeof item.course === 'object' && item.course !== null) {
-              courseObj = {
-                hash: item.course.hash || null,
-                short_display_name: item.course.short_display_name || null,
-                title: item.course.title || null
-              };
-            } else if (typeof item.course === 'string' && item.course) {
-              courseObj = {
-                hash: item.course,
-                short_display_name: null,
-                title: null
-              };
-            } else {
-              courseObj = {
-                hash: courseHash,
-                short_display_name: null,
-                title: null
-              };
+          const existingMap = new Map();
+          for (const item of existing.lectures.records || []) {
+            if (item && item.hash) {
+              existingMap.set(item.hash, item);
             }
-
-            // Note: If incoming attendance fields are missing or invalid, store null.
-            // NEVER default missing attendance to false.
-            existingMap.set(item.hash, {
-              hash: item.hash,
-              title: item.title || null,
-              start_timestamp: item.start_timestamp || null,
-              end_timestamp: item.end_timestamp || null,
-              attended: attendedVal,
-              attendance_waived: waivedVal,
-              watched: watchedVal,
-              is_attended: attendedVal, // Synchronized for backwards compatibility
-              attendance_status: item.attendance_status || null,
-              course: courseObj
-            });
           }
+
+          const parseBooleanOrNull = (val) => (typeof val === 'boolean' ? val : null);
+
+          for (const item of newResults) {
+            if (item && item.hash) {
+              const attendedVal = parseBooleanOrNull(
+                item.attended !== undefined ? item.attended : item.is_attended
+              );
+              const waivedVal = parseBooleanOrNull(item.attendance_waived);
+              const watchedVal = parseBooleanOrNull(item.watched);
+
+              let courseObj = null;
+              if (typeof item.course === 'object' && item.course !== null) {
+                courseObj = {
+                  hash: item.course.hash || null,
+                  short_display_name: item.course.short_display_name || null,
+                  title: item.course.title || null
+                };
+              } else if (typeof item.course === 'string' && item.course) {
+                courseObj = {
+                  hash: item.course,
+                  short_display_name: null,
+                  title: null
+                };
+              } else {
+                courseObj = {
+                  hash: courseHash,
+                  short_display_name: null,
+                  title: null
+                };
+              }
+
+              // Note: If incoming attendance fields are missing or invalid, store null.
+              // NEVER default missing attendance to false.
+              existingMap.set(item.hash, {
+                hash: item.hash,
+                title: item.title || null,
+                start_timestamp: item.start_timestamp || null,
+                end_timestamp: item.end_timestamp || null,
+                attended: attendedVal,
+                attendance_waived: waivedVal,
+                watched: watchedVal,
+                is_attended: attendedVal, // Synchronized for backwards compatibility
+                attendance_status: item.attendance_status || null,
+                course: courseObj
+              });
+            }
+          }
+
+          const mergedRecords = Array.from(existingMap.values());
+          const isComplete = incomingCount > 0 ? mergedRecords.length >= incomingCount : false;
+
+          existing.lectures = {
+            records: mergedRecords,
+            count: incomingCount,
+            next: rawData.next || null,
+            previous: rawData.previous || null,
+            isComplete,
+            updatedAt: timestamp
+          };
+          existing.diagnostics.lectureAllCaptured = true;
+          break;
         }
 
-        const mergedRecords = Array.from(existingMap.values());
-        const isComplete = incomingCount > 0 ? mergedRecords.length >= incomingCount : false;
+        case ENDPOINT_TYPES.CALENDAR_ENTITY_ALL: {
+          const entities = Array.isArray(rawData) ? rawData : [];
+          const calendarMap = new Map();
+          for (const item of existing.calendar.records || []) {
+            if (item && item.hash) calendarMap.set(item.hash, item);
+          }
+          for (const item of entities) {
+            if (item && item.hash) {
+              calendarMap.set(item.hash, {
+                hash: item.hash,
+                title: item.title,
+                start_timestamp: item.start_timestamp,
+                end_timestamp: item.end_timestamp,
+                type: item.type
+              });
+            }
+          }
 
-        existing.lectures = {
-          records: mergedRecords,
-          count: incomingCount,
-          next: rawData.next || null,
-          previous: rawData.previous || null,
-          isComplete,
-          updatedAt: timestamp
-        };
-        existing.diagnostics.lectureAllCaptured = true;
-        break;
+          const merged = Array.from(calendarMap.values());
+          existing.calendar = {
+            records: merged,
+            count: merged.length,
+            updatedAt: timestamp
+          };
+          existing.diagnostics.calendarCaptured = true;
+          break;
+        }
+
+        case ENDPOINT_TYPES.LEARNING_COURSE_ALL: {
+          const subjects = Array.isArray(rawData) ? rawData : [];
+          const subjectMap = new Map();
+          for (const item of existing.learningCourse.records || []) {
+            if (item && item.hash) subjectMap.set(item.hash, item);
+          }
+          for (const item of subjects) {
+            if (item && item.hash) {
+              subjectMap.set(item.hash, {
+                hash: item.hash,
+                title: item.title,
+                short_display_name: item.short_display_name
+              });
+            }
+          }
+
+          const merged = Array.from(subjectMap.values());
+          existing.learningCourse = {
+            records: merged,
+            count: merged.length,
+            updatedAt: timestamp
+          };
+          existing.diagnostics.learningCourseCaptured = true;
+          break;
+        }
+
+        default:
+          break;
       }
 
-      case ENDPOINT_TYPES.CALENDAR_ENTITY_ALL: {
-        const entities = Array.isArray(rawData) ? rawData : [];
-        const calendarMap = new Map();
-        for (const item of existing.calendar.records || []) {
-          if (item && item.hash) calendarMap.set(item.hash, item);
-        }
-        for (const item of entities) {
-          if (item && item.hash) {
-            calendarMap.set(item.hash, {
-              hash: item.hash,
-              title: item.title,
-              start_timestamp: item.start_timestamp,
-              end_timestamp: item.end_timestamp,
-              type: item.type
-            });
+      existing.lastCapturedAt = timestamp;
+
+      const key = getCourseDataKey(courseHash);
+      return new Promise((resolve, reject) => {
+        chrome.storage.local.set({ [key]: existing }, () => {
+          if (chrome.runtime.lastError) {
+            reject(chrome.runtime.lastError);
+          } else {
+            resolve(existing);
           }
-        }
-
-        const merged = Array.from(calendarMap.values());
-        existing.calendar = {
-          records: merged,
-          count: merged.length,
-          updatedAt: timestamp
-        };
-        existing.diagnostics.calendarCaptured = true;
-        break;
-      }
-
-      case ENDPOINT_TYPES.LEARNING_COURSE_ALL: {
-        const subjects = Array.isArray(rawData) ? rawData : [];
-        const subjectMap = new Map();
-        for (const item of existing.learningCourse.records || []) {
-          if (item && item.hash) subjectMap.set(item.hash, item);
-        }
-        for (const item of subjects) {
-          if (item && item.hash) {
-            subjectMap.set(item.hash, {
-              hash: item.hash,
-              title: item.title,
-              short_display_name: item.short_display_name
-            });
-          }
-        }
-
-        const merged = Array.from(subjectMap.values());
-        existing.learningCourse = {
-          records: merged,
-          count: merged.length,
-          updatedAt: timestamp
-        };
-        existing.diagnostics.learningCourseCaptured = true;
-        break;
-      }
-
-      default:
-        break;
-    }
-
-    existing.lastCapturedAt = timestamp;
-
-    const key = getCourseDataKey(courseHash);
-    return new Promise((resolve, reject) => {
-      chrome.storage.local.set({ [key]: existing }, () => {
-        if (chrome.runtime.lastError) {
-          reject(chrome.runtime.lastError);
-        } else {
-          resolve(existing);
-        }
+        });
       });
     });
   },
 
   async saveCollectionMetadata(courseHash, metadata) {
-    const existing = (await this.getCourseAttendanceData(courseHash)) || {
-      courseHash,
-      selfPerformance: null,
-      lectures: { records: [], count: 0, next: null, previous: null, isComplete: false, updatedAt: null },
-      calendar: { records: [], count: 0, updatedAt: null },
-      learningCourse: { records: [], count: 0, updatedAt: null },
-      diagnostics: {
-        selfPerformanceCaptured: false,
-        lectureAllCaptured: false,
-        calendarCaptured: false,
-        learningCourseCaptured: false
-      },
-      collectionMetadata: {
-        lastSuccessfulSyncAt: null,
-        cooldownUntil: null,
-        lastAttemptAt: null,
-        status: 'idle',
-        failureCount: 0,
-        lastFailureReason: null,
-        syncedSelfPerformanceTotal: null,
-        isCatalogComplete: false
-      },
-      lastCapturedAt: null
-    };
+    return enqueueCourseWrite(courseHash, async () => {
+      const existing = (await this.getCourseAttendanceData(courseHash)) || {
+        courseHash,
+        selfPerformance: null,
+        lectures: { records: [], count: 0, next: null, previous: null, isComplete: false, updatedAt: null },
+        calendar: { records: [], count: 0, updatedAt: null },
+        learningCourse: { records: [], count: 0, updatedAt: null },
+        diagnostics: {
+          selfPerformanceCaptured: false,
+          lectureAllCaptured: false,
+          calendarCaptured: false,
+          learningCourseCaptured: false
+        },
+        collectionMetadata: {
+          lastSuccessfulSyncAt: null,
+          cooldownUntil: null,
+          lastAttemptAt: null,
+          status: 'idle',
+          failureCount: 0,
+          lastFailureReason: null,
+          syncedSelfPerformanceTotal: null,
+          isCatalogComplete: false
+        },
+        lastCapturedAt: null
+      };
 
-    existing.collectionMetadata = {
-      ...(existing.collectionMetadata || {}),
-      ...metadata
-    };
+      existing.collectionMetadata = {
+        ...(existing.collectionMetadata || {}),
+        ...metadata
+      };
 
-    const key = getCourseDataKey(courseHash);
-    return new Promise((resolve, reject) => {
-      if (typeof chrome === 'undefined' || !chrome.storage?.local) {
-        resolve(existing);
-        return;
-      }
-      chrome.storage.local.set({ [key]: existing }, () => {
-        if (chrome.runtime?.lastError) {
-          reject(chrome.runtime.lastError);
-        } else {
+      const key = getCourseDataKey(courseHash);
+      return new Promise((resolve, reject) => {
+        if (typeof chrome === 'undefined' || !chrome.storage?.local) {
           resolve(existing);
+          return;
         }
+        chrome.storage.local.set({ [key]: existing }, () => {
+          if (chrome.runtime?.lastError) {
+            reject(chrome.runtime.lastError);
+          } else {
+            resolve(existing);
+          }
+        });
       });
     });
   },
