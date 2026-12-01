@@ -119,29 +119,7 @@ test('Portal Integration 2: Applying Snowfall transforms the portal and mounts p
   assert.ok(NEWTON_THEME_CSS.includes('z-index: 999999 !important'));
 });
 
-test('Portal Integration 3: Applying Sunrise transforms portal with morning ambient glow', () => {
-  const { docEl, elements } = setupMockPortalEnvironment();
-
-  applyThemeToDom(THEMES.SUNRISE);
-
-  assert.equal(docEl.getAttribute('data-nao-theme'), 'sunrise');
-  const backdrop = elements.get(THEME_BACKDROP_ID);
-  assert.ok(backdrop.innerHTML.includes('nao-sunrise-glow'));
-  assert.ok(NEWTON_THEME_CSS.includes('nao-sunrise-pulse'));
-});
-
-test('Portal Integration 4: Applying Rainfall transforms portal with slate cyan & rain streaks', () => {
-  const { docEl, elements } = setupMockPortalEnvironment();
-
-  applyThemeToDom(THEMES.RAINFALL);
-
-  assert.equal(docEl.getAttribute('data-nao-theme'), 'rainfall');
-  const backdrop = elements.get(THEME_BACKDROP_ID);
-  assert.ok(backdrop.innerHTML.includes('nao-rain-streak'));
-  assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="rainfall"]'));
-});
-
-test('Portal Integration 5: Applying Comic Pop Zine transforms portal with neo-brutalist ink & halftone', () => {
+test('Portal Integration 3: Applying Comic Pop Zine transforms portal with neo-brutalist ink & halftone', () => {
   const { docEl, elements } = setupMockPortalEnvironment();
 
   applyThemeToDom(THEMES.COMIC);
@@ -152,7 +130,7 @@ test('Portal Integration 5: Applying Comic Pop Zine transforms portal with neo-b
   assert.ok(NEWTON_THEME_CSS.includes('box-shadow: 4px 4px 0px #111827'));
 });
 
-test('Portal Integration 6: Switching back to Normal completely strips all theme styles', () => {
+test('Portal Integration 4: Switching back to Normal completely strips all theme styles', () => {
   const { docEl, elements } = setupMockPortalEnvironment();
 
   // First apply Comic Pop Zine

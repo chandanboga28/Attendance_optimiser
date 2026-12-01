@@ -5,8 +5,6 @@
 export const THEMES = {
   NORMAL: 'normal',
   SNOWFALL: 'snowfall',
-  SUNRISE: 'sunrise',
-  RAINFALL: 'rainfall',
   COMIC: 'comic'
 };
 
@@ -41,36 +39,6 @@ export const THEME_CONFIGS = [
       accent: '#0284c7',
       text: '#0f172a',
       border: '#bfdbfe'
-    }
-  },
-  {
-    id: THEMES.SUNRISE,
-    name: 'Sunrise',
-    icon: '🌅',
-    tagline: 'Bright & Energetic',
-    description: 'Warm peach, orange and golden gradients with soft surfaces and gentle sunrise ambient lighting.',
-    palette: {
-      bg: '#fff7ed',
-      gradient: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fef3c7 100%)',
-      surface: '#ffffff',
-      accent: '#ea580c',
-      text: '#292524',
-      border: '#fdba74'
-    }
-  },
-  {
-    id: THEMES.RAINFALL,
-    name: 'Rainfall',
-    icon: '🌧️',
-    tagline: 'Calm & Atmospheric',
-    description: 'Deep blue, slate grey and muted cyan with gentle rain streaks and high contrast typography.',
-    palette: {
-      bg: '#0f172a',
-      gradient: 'linear-gradient(180deg, #090d16 0%, #0f172a 40%, #1e293b 100%)',
-      surface: '#1e293b',
-      accent: '#06b6d4',
-      text: '#f8fafc',
-      border: '#334155'
     }
   },
   {

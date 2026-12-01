@@ -46,67 +46,7 @@ html[data-nao-theme="snowfall"] .grauity-theme-light {
   --nao-backdrop-opacity: 0.85;
 }
 
-/* Theme 2: Sunrise - Warm peach surfaces, amber accents, morning dawn */
-html[data-nao-theme="sunrise"],
-html[data-nao-theme="sunrise"].grauity-theme-light,
-html[data-nao-theme="sunrise"] body,
-html[data-nao-theme="sunrise"] .grauity-theme-light {
-  --neutral-0: #ffffff !important;
-  --neutral-100: #fff7ed !important;
-  --neutral-200: #ffedd5 !important;
-  --neutral-300: #fed7aa !important;
-  --neutral-400: #fdba74 !important;
-  --neutral-500: #fb923c !important;
-  --neutral-600: #78716c !important;
-  --neutral-700: #44403c !important;
-  --neutral-800: #292524 !important;
-  --neutral-900: #1c1917 !important;
-  --neutral-1000: #ea580c !important;
-  --brand-0: #fff7ed !important;
-  --brand-100: #ffedd5 !important;
-  --brand-500: #ea580c !important;
-  --brand-600: #c2410c !important;
-  --nao-bg-page: #fff7ed;
-  --nao-bg-gradient: linear-gradient(135deg, #fff7ed 0%, #ffedd5 35%, #fef3c7 70%, #fff7ed 100%);
-  --nao-bg-card: rgba(255, 255, 255, 0.95);
-  --nao-border: #fed7aa;
-  --nao-accent: #ea580c;
-  --nao-accent-gradient: linear-gradient(135deg, #ea580c 0%, #f59e0b 100%);
-  --nao-accent-text: #ffffff;
-  --nao-backdrop-opacity: 0.85;
-}
-
-/* Theme 3: Rainfall - Deep slate blue, midnight cyan, rain drizzle */
-html[data-nao-theme="rainfall"],
-html[data-nao-theme="rainfall"].grauity-theme-light,
-html[data-nao-theme="rainfall"] body,
-html[data-nao-theme="rainfall"] .grauity-theme-light {
-  --neutral-0: #141f32 !important;
-  --neutral-100: #0b1120 !important;
-  --neutral-200: #1a273b !important;
-  --neutral-300: #29384d !important;
-  --neutral-400: #3e526d !important;
-  --neutral-500: #64748b !important;
-  --neutral-600: #94a3b8 !important;
-  --neutral-700: #cbd5e1 !important;
-  --neutral-800: #e2e8f0 !important;
-  --neutral-900: #f8fafc !important;
-  --neutral-1000: #ffffff !important;
-  --brand-0: #0b1120 !important;
-  --brand-100: #152033 !important;
-  --brand-500: #06b6d4 !important;
-  --brand-600: #0891b2 !important;
-  --nao-bg-page: #0b1120;
-  --nao-bg-gradient: linear-gradient(180deg, #070d18 0%, #0b1322 35%, #131d31 75%, #0b1120 100%);
-  --nao-bg-card: #141f32;
-  --nao-border: #29384d;
-  --nao-accent: #06b6d4;
-  --nao-accent-gradient: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%);
-  --nao-accent-text: #ffffff;
-  --nao-backdrop-opacity: 0.85;
-}
-
-/* Theme 4: Comic Pop Zine - Newsprint halftone, 2px ink borders, hard offset drop-shadows */
+/* Theme 2: Comic Pop Zine - Newsprint halftone, 2px ink borders, hard offset drop-shadows */
 html[data-nao-theme="comic"],
 html[data-nao-theme="comic"].grauity-theme-light,
 html[data-nao-theme="comic"] body,
@@ -447,62 +387,6 @@ html[data-nao-theme]:not([data-nao-theme="normal"]) [class*="warning"] {
   }
 }
 
-/* Sunrise Lighting Effect */
-.nao-sunrise-glow {
-  position: absolute;
-  top: -150px;
-  right: -100px;
-  width: 650px;
-  height: 650px;
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.3) 0%, rgba(249, 115, 22, 0.15) 40%, rgba(254, 243, 199, 0) 70%);
-  border-radius: 50%;
-  pointer-events: none;
-  animation: nao-sunrise-pulse 10s ease-in-out infinite alternate;
-}
-
-@keyframes nao-sunrise-pulse {
-  0% {
-    transform: scale(1) translate(0, 0);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scale(1.12) translate(-25px, 15px);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1) translate(0, 0);
-    opacity: 0.65;
-  }
-}
-
-/* Rainfall Animation */
-.nao-rain-streak {
-  position: absolute;
-  top: -30px;
-  width: 1.5px;
-  height: 28px;
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0) 0%, rgba(56, 189, 248, 0.75) 100%);
-  pointer-events: none;
-  animation: nao-rainfall linear infinite;
-}
-
-@keyframes nao-rainfall {
-  0% {
-    transform: translateY(-30px) translateX(0);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.65;
-  }
-  80% {
-    opacity: 0.65;
-  }
-  100% {
-    transform: translateY(105vh) translateX(-18px);
-    opacity: 0;
-  }
-}
-
 /* Comic Pop Zine Halftone Accent & Neo-Brutalist Portal Overrides */
 html[data-nao-theme="comic"]:not([data-nao-theme="normal"]),
 html[data-nao-theme="comic"]:not([data-nao-theme="normal"]) body {
@@ -616,8 +500,6 @@ html[data-nao-theme="comic"] [class*="load-more"] {
 @media (prefers-reduced-motion: reduce) {
   #nao-theme-backdrop,
   .nao-snow-particle,
-  .nao-sunrise-glow,
-  .nao-rain-streak,
   .nao-comic-halftone {
     animation: none !important;
     transition: none !important;

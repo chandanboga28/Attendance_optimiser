@@ -65,22 +65,6 @@ export function generateBackdropContent(themeId) {
         .join('');
     }
 
-    case THEMES.SUNRISE: {
-      return '<div class="nao-sunrise-glow"></div>';
-    }
-
-    case THEMES.RAINFALL: {
-      return Array.from({ length: 24 })
-        .map((_, i) => {
-          const left = (i * 4.2 + (i % 4) * 1.8) % 98;
-          const duration = 1.1 + (i % 4) * 0.25; // 1.1s to 1.85s
-          const delay = (i * 0.15) % 1.2;
-          const height = 20 + (i % 4) * 6; // 20px to 38px
-          return `<div class="nao-rain-streak" style="left:${left}%;height:${height}px;animation-duration:${duration}s;animation-delay:${delay}s;"></div>`;
-        })
-        .join('');
-    }
-
     case THEMES.COMIC: {
       return '<div class="nao-comic-halftone"></div>';
     }
