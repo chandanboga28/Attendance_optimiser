@@ -81,8 +81,8 @@ export function generateBackdropContent(themeId) {
         .join('');
     }
 
-    case THEMES.AURORA: {
-      return '<div class="nao-aurora-glow"></div>';
+    case THEMES.COMIC: {
+      return '<div class="nao-comic-halftone"></div>';
     }
 
     default:

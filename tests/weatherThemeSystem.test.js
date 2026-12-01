@@ -124,7 +124,7 @@ test('1. Five Themes: correctly defined with icons, descriptions, and color pale
   assert.equal(THEMES.SNOWFALL, 'snowfall');
   assert.equal(THEMES.SUNRISE, 'sunrise');
   assert.equal(THEMES.RAINFALL, 'rainfall');
-  assert.equal(THEMES.AURORA, 'aurora');
+  assert.equal(THEMES.COMIC, 'comic');
 
   assert.equal(DEFAULT_THEME, 'normal');
   assert.equal(THEME_CONFIGS.length, 5);
@@ -149,10 +149,10 @@ test('1. Five Themes: correctly defined with icons, descriptions, and color pale
   assert.equal(rainfall.icon, '🌧️');
   assert.ok(rainfall.description.includes('Deep blue') || rainfall.description.includes('rain'));
 
-  const aurora = getThemeConfig(THEMES.AURORA);
-  assert.equal(aurora.name, 'Aurora');
-  assert.equal(aurora.icon, '🌌');
-  assert.ok(aurora.description.includes('Deep navy') || aurora.description.includes('aurora'));
+  const comic = getThemeConfig(THEMES.COMIC);
+  assert.equal(comic.name, 'Comic Pop Zine');
+  assert.equal(comic.icon, '💥');
+  assert.ok(comic.description.includes('halftone') || comic.description.includes('ink'));
 });
 
 test('2. isValidTheme: validates valid theme IDs and safely rejects invalid input', () => {
@@ -160,10 +160,10 @@ test('2. isValidTheme: validates valid theme IDs and safely rejects invalid inpu
   assert.equal(isValidTheme('snowfall'), true);
   assert.equal(isValidTheme('sunrise'), true);
   assert.equal(isValidTheme('rainfall'), true);
-  assert.equal(isValidTheme('aurora'), true);
+  assert.equal(isValidTheme('comic'), true);
   assert.equal(isValidTheme('NORMAL'), true);
   assert.equal(isValidTheme('SNOWFALL'), true);
-  assert.equal(isValidTheme('Aurora'), true);
+  assert.equal(isValidTheme('Comic'), true);
 
   assert.equal(isValidTheme('unknown_theme'), false);
   assert.equal(isValidTheme(''), false);
@@ -190,12 +190,12 @@ test('4. Storage Service: getTheme defaults to Normal when no theme stored', asy
 test('5. Storage Service: setTheme persists theme and getTheme retrieves it', async () => {
   const store = setupMockStorage();
 
-  const saved = await storageService.setTheme(THEMES.AURORA);
-  assert.equal(saved, 'aurora');
-  assert.equal(store[STORAGE_KEYS.SELECTED_THEME], 'aurora');
+  const saved = await storageService.setTheme(THEMES.COMIC);
+  assert.equal(saved, 'comic');
+  assert.equal(store[STORAGE_KEYS.SELECTED_THEME], 'comic');
 
   const retrieved = await storageService.getTheme();
-  assert.equal(retrieved, 'aurora');
+  assert.equal(retrieved, 'comic');
 
   // Switch to normal
   const savedNormal = await storageService.setTheme(THEMES.NORMAL);
@@ -242,10 +242,10 @@ test('8. DOM Injection: applyThemeToDom handles weather themes and Normal restor
   assert.equal(docEl.getAttribute('data-nao-theme'), 'rainfall');
   assert.ok(backdrop.innerHTML.includes('nao-rain-streak'));
 
-  // 3. Switch to aurora
-  applyThemeToDom(THEMES.AURORA);
-  assert.equal(docEl.getAttribute('data-nao-theme'), 'aurora');
-  assert.ok(backdrop.innerHTML.includes('nao-aurora-glow'));
+  // 3. Switch to comic
+  applyThemeToDom(THEMES.COMIC);
+  assert.equal(docEl.getAttribute('data-nao-theme'), 'comic');
+  assert.ok(backdrop.innerHTML.includes('nao-comic-halftone'));
 
   // 4. Switch to snowfall
   applyThemeToDom(THEMES.SNOWFALL);
@@ -273,8 +273,8 @@ test('9. Weather Animation Backdrops: generateBackdropContent produces valid mar
   assert.ok(rain.includes('nao-rain-streak'));
   assert.ok(rain.includes('animation-duration'));
 
-  const aurora = generateBackdropContent(THEMES.AURORA);
-  assert.ok(aurora.includes('nao-aurora-glow'));
+  const comic = generateBackdropContent(THEMES.COMIC);
+  assert.ok(comic.includes('nao-comic-halftone'));
 });
 
 test('10. Enhanced Snowfall Effect: 65-80 flakes, 3 size tiers, natural drift, negative delays, and contrast', () => {
@@ -335,7 +335,7 @@ test('11. CSS Rules: NEWTON_THEME_CSS covers all required Newton DOM components,
   assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="snowfall"]'));
   assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="sunrise"]'));
   assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="rainfall"]'));
-  assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="aurora"]'));
+  assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="comic"]'));
 
   // Scoped to NOT normal
   assert.ok(NEWTON_THEME_CSS.includes(':not([data-nao-theme="normal"])'));

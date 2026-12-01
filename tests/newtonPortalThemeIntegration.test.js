@@ -141,23 +141,23 @@ test('Portal Integration 4: Applying Rainfall transforms portal with slate cyan 
   assert.ok(NEWTON_THEME_CSS.includes('html[data-nao-theme="rainfall"]'));
 });
 
-test('Portal Integration 5: Applying Aurora transforms portal with cosmic teal-violet aura', () => {
+test('Portal Integration 5: Applying Comic Pop Zine transforms portal with neo-brutalist ink & halftone', () => {
   const { docEl, elements } = setupMockPortalEnvironment();
 
-  applyThemeToDom(THEMES.AURORA);
+  applyThemeToDom(THEMES.COMIC);
 
-  assert.equal(docEl.getAttribute('data-nao-theme'), 'aurora');
+  assert.equal(docEl.getAttribute('data-nao-theme'), 'comic');
   const backdrop = elements.get(THEME_BACKDROP_ID);
-  assert.ok(backdrop.innerHTML.includes('nao-aurora-glow'));
-  assert.ok(NEWTON_THEME_CSS.includes('nao-aurora-drift'));
+  assert.ok(backdrop.innerHTML.includes('nao-comic-halftone'));
+  assert.ok(NEWTON_THEME_CSS.includes('box-shadow: 4px 4px 0px #111827'));
 });
 
 test('Portal Integration 6: Switching back to Normal completely strips all theme styles', () => {
   const { docEl, elements } = setupMockPortalEnvironment();
 
-  // First apply Aurora
-  applyThemeToDom(THEMES.AURORA);
-  assert.equal(docEl.getAttribute('data-nao-theme'), 'aurora');
+  // First apply Comic Pop Zine
+  applyThemeToDom(THEMES.COMIC);
+  assert.equal(docEl.getAttribute('data-nao-theme'), 'comic');
 
   // Then switch to Normal
   applyThemeToDom(THEMES.NORMAL);

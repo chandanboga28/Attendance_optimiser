@@ -7,7 +7,7 @@ export const THEMES = {
   SNOWFALL: 'snowfall',
   SUNRISE: 'sunrise',
   RAINFALL: 'rainfall',
-  AURORA: 'aurora'
+  COMIC: 'comic'
 };
 
 export const DEFAULT_THEME = THEMES.NORMAL;
@@ -74,18 +74,18 @@ export const THEME_CONFIGS = [
     }
   },
   {
-    id: THEMES.AURORA,
-    name: 'Aurora',
-    icon: '🌌',
-    tagline: 'Premium & Futuristic',
-    description: 'Deep navy background with teal, electric blue and violet aurora waves for a modern visual aura.',
+    id: THEMES.COMIC,
+    name: 'Comic Pop Zine',
+    icon: '💥',
+    tagline: 'Neo-Brutalist Ink',
+    description: 'Newsprint halftone dot background with crisp 2px ink borders, hard offset drop-shadows, and comic yellow & cobalt highlights.',
     palette: {
-      bg: '#0a0e1a',
-      gradient: 'linear-gradient(145deg, #080c18 0%, #0d1527 35%, #15102a 75%, #080c18 100%)',
-      surface: '#131a2e',
-      accent: '#2dd4bf',
-      text: '#f1f5f9',
-      border: 'rgba(99, 102, 241, 0.35)'
+      bg: '#faf6e8',
+      gradient: 'linear-gradient(135deg, #faf6e8 0%, #fef08a 55%, #dbeafe 100%)',
+      surface: '#ffffff',
+      accent: '#2563eb',
+      text: '#111827',
+      border: '#111827'
     }
   }
 ];

@@ -100,32 +100,32 @@ html[data-nao-theme="rainfall"] body {
   --nao-backdrop-opacity: 0.85;
 }
 
-/* Theme 4: Aurora - Deep navy, glowing teal, electric violet cosmic aura */
-html[data-nao-theme="aurora"],
-html[data-nao-theme="aurora"] body {
-  --neutral-0: #0f1527 !important;
-  --neutral-100: #070a13 !important;
-  --neutral-200: #131a2e !important;
-  --neutral-300: #1f2842 !important;
-  --neutral-400: #334155 !important;
-  --neutral-500: #64748b !important;
-  --neutral-600: #94a3b8 !important;
-  --neutral-700: #cbd5e1 !important;
-  --neutral-800: #e2e8f0 !important;
-  --neutral-900: #f1f5f9 !important;
-  --neutral-1000: #ffffff !important;
-  --brand-0: #070a13 !important;
-  --brand-100: #101626 !important;
-  --brand-500: #2dd4bf !important;
-  --brand-600: #14b8a6 !important;
-  --nao-bg-page: #070a13;
-  --nao-bg-gradient: linear-gradient(145deg, #060912 0%, #0c1222 30%, #150f2e 70%, #060912 100%);
-  --nao-bg-card: #0f1527;
-  --nao-border: rgba(99, 102, 241, 0.35);
-  --nao-accent: #2dd4bf;
-  --nao-accent-gradient: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 50%, #ec4899 100%);
-  --nao-accent-text: #042f2e;
-  --nao-backdrop-opacity: 0.85;
+/* Theme 4: Comic Pop Zine - Newsprint halftone, 2px ink borders, hard offset drop-shadows */
+html[data-nao-theme="comic"],
+html[data-nao-theme="comic"] body {
+  --neutral-0: #ffffff !important;
+  --neutral-100: #fffbeb !important;
+  --neutral-200: #111827 !important;
+  --neutral-300: #111827 !important;
+  --neutral-400: #374151 !important;
+  --neutral-500: #4b5563 !important;
+  --neutral-600: #374151 !important;
+  --neutral-700: #1f2937 !important;
+  --neutral-800: #111827 !important;
+  --neutral-900: #111827 !important;
+  --neutral-1000: #2563eb !important;
+  --brand-0: #fef9c3 !important;
+  --brand-100: #fde047 !important;
+  --brand-500: #2563eb !important;
+  --brand-600: #1d4ed8 !important;
+  --nao-bg-page: #faf6e8;
+  --nao-bg-gradient: linear-gradient(135deg, #faf6e8 0%, #fffbeb 100%);
+  --nao-bg-card: #ffffff;
+  --nao-border: #111827;
+  --nao-accent: #2563eb;
+  --nao-accent-gradient: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  --nao-accent-text: #ffffff;
+  --nao-backdrop-opacity: 0.75;
 }
 
 /* ==========================================================================
@@ -495,29 +495,95 @@ html[data-nao-theme]:not([data-nao-theme="normal"]) [class*="warning"] {
   }
 }
 
-/* Aurora Waves Animation */
-.nao-aurora-glow {
-  position: absolute;
-  top: -10%;
-  left: 5%;
-  width: 90%;
-  height: 55%;
-  background: radial-gradient(ellipse at 50% 30%, rgba(45, 212, 191, 0.22) 0%, rgba(139, 92, 246, 0.18) 40%, rgba(236, 72, 153, 0.08) 70%, transparent 100%);
-  filter: blur(48px);
-  pointer-events: none;
-  animation: nao-aurora-drift 18s ease-in-out infinite alternate;
+/* Comic Pop Zine Halftone Accent & Neo-Brutalist Portal Overrides */
+html[data-nao-theme="comic"]:not([data-nao-theme="normal"]),
+html[data-nao-theme="comic"]:not([data-nao-theme="normal"]) body {
+  background: radial-gradient(rgba(17, 24, 39, 0.14) 1.2px, transparent 1.2px) 0 0 / 16px 16px #faf6e8 !important;
+  background-attachment: fixed !important;
 }
 
-@keyframes nao-aurora-drift {
-  0% {
-    transform: translateY(0) scale(1) skewX(0deg);
-  }
-  50% {
-    transform: translateY(30px) scale(1.1) skewX(5deg);
-  }
-  100% {
-    transform: translateY(0) scale(1) skewX(0deg);
-  }
+html[data-nao-theme="comic"] header,
+html[data-nao-theme="comic"] nav,
+html[data-nao-theme="comic"] .App-menu_top,
+html[data-nao-theme="comic"] div[class*="sc-137c06d-0"],
+html[data-nao-theme="comic"] div[class*="sc-137c06d-12"],
+html[data-nao-theme="comic"] [class*="Header_headerContainer"],
+html[data-nao-theme="comic"] [class*="Header_headerWrapper"],
+html[data-nao-theme="comic"] [class*="Header_"] {
+  border-bottom: 2px solid #111827 !important;
+}
+
+html[data-nao-theme="comic"] aside,
+html[data-nao-theme="comic"] .App-menu_left,
+html[data-nao-theme="comic"] .App-menu,
+html[data-nao-theme="comic"] [class*="App-menu__left"],
+html[data-nao-theme="comic"] [class*="sidebar"],
+html[data-nao-theme="comic"] [class*="Sidebar_"],
+html[data-nao-theme="comic"] [class*="FixedSideContainer"] {
+  background: #fffbeb !important;
+  border-right: 2px solid #111827 !important;
+}
+
+html[data-nao-theme="comic"] .card,
+html[data-nao-theme="comic"] .Card,
+html[data-nao-theme="comic"] [class*="Card_card"],
+html[data-nao-theme="comic"] [class*="Card_container"],
+html[data-nao-theme="comic"] [class*="carousel-item"],
+html[data-nao-theme="comic"] [class*="sc-5347c088-0"],
+html[data-nao-theme="comic"] [class*="lecture-card"],
+html[data-nao-theme="comic"] [class*="slot-card"],
+html[data-nao-theme="comic"] [class*="course-card"],
+html[data-nao-theme="comic"] [class*="module-card"],
+html[data-nao-theme="comic"] [class*="today-lecture"],
+html[data-nao-theme="comic"] [class*="CourseCalendar_"],
+html[data-nao-theme="comic"] [class*="doubt-portal"],
+html[data-nao-theme="comic"] [class*="assignment-card"],
+html[data-nao-theme="comic"] [class*="question-card"],
+html[data-nao-theme="comic"] [class*="submission-card"],
+html[data-nao-theme="comic"] table,
+html[data-nao-theme="comic"] [role="dialog"],
+html[data-nao-theme="comic"] [class*="modal"],
+html[data-nao-theme="comic"] [class*="Modal"] {
+  background: #ffffff !important;
+  border: 2px solid #111827 !important;
+  box-shadow: 4px 4px 0px #111827 !important;
+  border-radius: 8px !important;
+}
+
+html[data-nao-theme="comic"] thead,
+html[data-nao-theme="comic"] th {
+  background: #fef08a !important;
+  color: #111827 !important;
+  border-bottom: 2px solid #111827 !important;
+}
+
+html[data-nao-theme="comic"] .btn-primary,
+html[data-nao-theme="comic"] [class*="btn-primary"],
+html[data-nao-theme="comic"] [class*="load-more-btn"],
+html[data-nao-theme="comic"] [class*="Header_blueButton"],
+html[data-nao-theme="comic"] div[class*="sc-4fb65237-0"] {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border: 2px solid #111827 !important;
+  box-shadow: 3px 3px 0px #111827 !important;
+}
+
+html[data-nao-theme="comic"] .btn-secondary,
+html[data-nao-theme="comic"] [class*="btn-secondary"],
+html[data-nao-theme="comic"] [class*="load-more"] {
+  background: #fde047 !important;
+  color: #111827 !important;
+  border: 2px solid #111827 !important;
+  box-shadow: 2px 2px 0px #111827 !important;
+}
+
+.nao-comic-halftone {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 96% 6%, rgba(250, 204, 21, 0.22) 0%, transparent 24%),
+    radial-gradient(circle at 4% 94%, rgba(37, 99, 235, 0.12) 0%, transparent 22%);
+  pointer-events: none;
 }
 
 /* Reduced Motion Support (Accessibility) */
@@ -526,7 +592,7 @@ html[data-nao-theme]:not([data-nao-theme="normal"]) [class*="warning"] {
   .nao-snow-particle,
   .nao-sunrise-glow,
   .nao-rain-streak,
-  .nao-aurora-glow {
+  .nao-comic-halftone {
     animation: none !important;
     transition: none !important;
   }

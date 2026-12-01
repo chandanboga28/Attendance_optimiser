@@ -71,22 +71,35 @@ html[data-nao-theme="rainfall"] {
   --theme-badge-text: #38bdf8;
 }
 
-html[data-nao-theme="aurora"] {
-  --bg-color: #0a0e1a;
-  --bg-gradient: linear-gradient(145deg, #080c18 0%, #0d1527 35%, #15102a 75%, #080c18 100%);
-  --card-bg: #131a2e;
-  --card-elevated: #1a233d;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --primary-accent: #2dd4bf;
-  --primary-accent-hover: #14b8a6;
-  --accent-gradient: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 50%, #ec4899 100%);
-  --border-color: rgba(99, 102, 241, 0.35);
-  --border-subtle: rgba(45, 212, 191, 0.2);
-  --shadow-sm: 0 2px 12px rgba(13, 21, 39, 0.6);
-  --theme-badge-bg: rgba(45, 212, 191, 0.18);
-  --theme-badge-text: #2dd4bf;
+html[data-nao-theme="comic"] {
+  --bg-color: #faf6e8;
+  --bg-gradient: radial-gradient(rgba(17, 24, 39, 0.14) 1px, #faf6e8 1px);
+  --card-bg: #ffffff;
+  --card-elevated: #fffbeb;
+  --text-primary: #111827;
+  --text-secondary: #374151;
+  --text-muted: #4b5563;
+  --primary-accent: #2563eb;
+  --primary-accent-hover: #1d4ed8;
+  --accent-gradient: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  --border-color: #111827;
+  --border-subtle: #111827;
+  --shadow-sm: 3px 3px 0px #111827;
+  --theme-badge-bg: #fde047;
+  --theme-badge-text: #111827;
+}
+
+html[data-nao-theme="comic"] body {
+  background: radial-gradient(rgba(17, 24, 39, 0.13) 1px, transparent 1px) 0 0 / 12px 12px #faf6e8 !important;
+}
+
+html[data-nao-theme="comic"] .popup-container header {
+  border-bottom-width: 2px !important;
+}
+
+html[data-nao-theme="comic"] .popup-container section {
+  border-width: 2px !important;
+  box-shadow: 3px 3px 0px #111827 !important;
 }
 
 body {
