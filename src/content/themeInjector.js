@@ -127,7 +127,7 @@ export function ensureBackdropElement(themeId) {
   if (validTheme === THEMES.NORMAL) {
     if (backdrop) {
       backdrop.innerHTML = '';
-      backdrop.setAttribute('data-nao-backdrop-theme', '');
+      backdrop.removeAttribute('data-nao-backdrop-theme');
     }
     return backdrop;
   }
@@ -201,7 +201,7 @@ export async function initNewtonThemeSystem() {
   try {
     const initialTheme = await storageService.getTheme();
     applyThemeToDom(initialTheme);
-  } catch {}
+  } catch { }
 
   // 3. Re-verify backdrop mounting on DOMContentLoaded and body attachment
   const handleDomReady = async () => {
@@ -210,7 +210,7 @@ export async function initNewtonThemeSystem() {
       if (theme !== THEMES.NORMAL) {
         applyThemeToDom(theme);
       }
-    } catch {}
+    } catch { }
   };
 
   if (document.readyState === 'loading') {
@@ -263,6 +263,6 @@ export async function initNewtonThemeSystem() {
     try {
       const theme = await storageService.getTheme();
       applyThemeToDom(theme);
-    } catch {}
+    } catch { }
   });
 }

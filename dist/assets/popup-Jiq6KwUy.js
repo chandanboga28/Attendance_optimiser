@@ -139,8 +139,8 @@ html[data-nao-theme="comic"] body,
 html[data-nao-theme="comic"] .grauity-theme-light {
   --neutral-0: #ffffff !important;
   --neutral-100: #fffbeb !important;
-  --neutral-200: #111827 !important;
-  --neutral-300: #111827 !important;
+  --neutral-200: #fef08a !important;
+  --neutral-300: #e5dcc5 !important;
   --neutral-400: #374151 !important;
   --neutral-500: #4b5563 !important;
   --neutral-600: #374151 !important;
@@ -556,6 +556,24 @@ html[data-nao-theme="comic"] [class*="Sidebar_"],
 html[data-nao-theme="comic"] [class*="FixedSideContainer"] {
   background: #fffbeb !important;
   border-right: 2px solid #111827 !important;
+}
+
+html[data-nao-theme="comic"] aside a:hover,
+html[data-nao-theme="comic"] aside [role="button"]:hover,
+html[data-nao-theme="comic"] aside li:hover,
+html[data-nao-theme="comic"] [class*="Sidebar_"] a:hover,
+html[data-nao-theme="comic"] [class*="Sidebar_"] [role="button"]:hover,
+html[data-nao-theme="comic"] [class*="App-menu"] a:hover,
+html[data-nao-theme="comic"] [class*="App-menu"] [role="button"]:hover {
+  background-color: #fef08a !important;
+  color: #111827 !important;
+}
+
+html[data-nao-theme="comic"] aside a:hover *,
+html[data-nao-theme="comic"] aside [role="button"]:hover *,
+html[data-nao-theme="comic"] aside li:hover *,
+html[data-nao-theme="comic"] [class*="Sidebar_"] *:hover {
+  color: #111827 !important;
 }
 
 html[data-nao-theme="comic"] .card,
